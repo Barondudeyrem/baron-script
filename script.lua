@@ -1,109 +1,105 @@
--- BARON FULL SCRIPT (GUI + INFINITE JUMP + ANTI RAGDOLL + SPEED + ESP)
+-- BARON GUI + Funksiyalar
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+local Mouse = LocalPlayer:GetMouse()
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
-local player = game.Players.LocalPlayer
-local uis = game:GetService("UserInputService")
+-- GUI yaratmaq
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Parent = game:GetService("CoreGui")
 
-----------------------------------------------------
--- BARON GUI
-----------------------------------------------------
-local gui = Instance.new("ScreenGui")
-gui.Name = "BARON_GUI"
-gui.ResetOnSpawn = false
-gui.Parent = player:WaitForChild("PlayerGui")
+local Frame = Instance.new("Frame")
+Frame.Size = UDim2.new(0, 300, 0, 400)
+Frame.Position = UDim2.new(0.5, -150, 0.5, -200)
+Frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+Frame.Parent = ScreenGui
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(0, 250, 0, 60)
-title.Position = UDim2.new(0.5, -125, 0, 25)
-title.BackgroundTransparency = 1
-title.TextColor3 = Color3.fromRGB(255, 0, 0)
-title.TextScaled = true
-title.Font = Enum.Font.Bangers
-title.Text = "BARON"
-title.Parent = gui
+local Title = Instance.new("TextLabel")
+Title.Size = UDim2.new(1,0,0,50)
+Title.Position = UDim2.new(0,0,0,0)
+Title.Text = "BARON"
+Title.TextColor3 = Color3.fromRGB(255, 0, 0)
+Title.Font = Enum.Font.Bangers
+Title.TextSize = 40
+Title.Parent = Frame
 
-----------------------------------------------------
--- INFINITE JUMP
-----------------------------------------------------
-uis.InputBegan:Connect(function(input, gp)
-    if gp then return end
-    if input.KeyCode == Enum.KeyCode.Space then
-        local char = player.Character
-        if char and char:FindFirstChild("Humanoid") then
-            char.Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
-        end
-    end
-end)
+-- Funksiya düyməsi yaratmaq
+local function CreateToggle(name, callback)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(0, 200, 0, 40)
+    btn.Position = UDim2.new(0.5, -100, 0, (#Frame:GetChildren()-1)*45)
+    btn.Text = name.." : OFF"
+    btn.TextColor3 = Color3.fromRGB(255,255,255)
+    btn.BackgroundColor3 = Color3.fromRGB(50,50,50)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 20
+    btn.Parent = Frame
 
-----------------------------------------------------
--- ANTI RAGDOLL
-----------------------------------------------------
-game.Players.LocalPlayer.CharacterAdded:Connect(function(char)
-    task.wait(1)
-    for _, v in pairs(char:GetDescendants()) do
-        if v:IsA("BallSocketConstraint") or v:IsA("HingeConstraint") then
-            v:Destroy() -- ragdoll bağlayan hissələri silir
-        end
-    end
-end)
-
-if player.Character then
-    for _, v in pairs(player.Character:GetDescendants()) do
-        if v:IsA("BallSocketConstraint") or v:IsA("HingeConstraint") then
-            v:Destroy()
-        end
-    end
-end
-
-----------------------------------------------------
--- SPEED (SHIFT ilə sürət)
-----------------------------------------------------
-local normalSpeed = 16
-local fastSpeed = 50
-
-uis.InputBegan:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.LeftShift then
-        if player.Character and player.Character:FindFirstChild("Humanoid") then
-            player.Character.Humanoid.WalkSpeed = fastSpeed
-        end
-    end
-end)
-
-uis.InputEnded:Connect(function(input)
-    if input.KeyCode == Enum.KeyCode.LeftShift then
-        if player.Character and player.Character:FindFirstChild("Humanoid") then
-            player.Character.Humanoid.WalkSpeed = normalSpeed
-        end
-    end
-end)
-
-----------------------------------------------------
--- ESP (PLAYERS)
-----------------------------------------------------
-local function addESP(plr)
-    if plr == player then return end
-
-    plr.CharacterAdded:Connect(function(char)
-        task.wait(1)
-        local highlight = Instance.new("Highlight")
-        highlight.FillColor = Color3.fromRGB(255, 0, 0)
-        highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-        highlight.FillTransparency = 0.5
-        highlight.OutlineTransparency = 0
-        highlight.Parent = char
+    local toggled = false
+    btn.MouseButton1Click:Connect(function()
+        toggled = not toggled
+        btn.Text = name.." : "..(toggled and "ON" or "OFF")
+        callback(toggled)
     end)
+end
 
-    if plr.Character then
-        local highlight = Instance.new("Highlight")
-        highlight.FillColor = Color3.fromRGB(255, 0, 0)
-        highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
-        highlight.FillTransparency = 0.5
-        highlight.OutlineTransparency = 0
-        highlight.Parent = plr.Character
+-- Infinite Jump
+CreateToggle("Infinite Jump", function(state)
+    if state then
+        UserInputService.JumpRequest:Connect(function()
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid").Jump = true
+        end)
     end
-end
+end)
 
-for _, v in pairs(game.Players:GetPlayers()) do
-    addESP(v)
-end
+-- Anti Ragdoll
+CreateToggle("Anti Ragdoll", function(state)
+    RunService.RenderStepped:Connect(function()
+        if state and LocalPlayer.Character then
+            for _,v in pairs(LocalPlayer.Character:GetDescendants()) do
+                if v:IsA("Motor6D") and v.Name == "RagdollMotor" then
+                    v:Destroy()
+                end
+            end
+        end
+    end)
+end)
 
-game.Players.PlayerAdded:Connect(addESP)
+-- Speed
+local speedValue = 50
+CreateToggle("Speed", function(state)
+    RunService.RenderStepped:Connect(function()
+        if state and LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = speedValue
+        elseif LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            LocalPlayer.Character:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+        end
+    end)
+end)
+
+-- ESP
+CreateToggle("ESP", function(state)
+    local function AddESP(player)
+        if player == LocalPlayer then return end
+        local box = Instance.new("BoxHandleAdornment")
+        box.Adornee = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        box.Size = Vector3.new(2,5,1)
+        box.Color3 = Color3.new(1,0,0)
+        box.AlwaysOnTop = true
+        box.Parent = game:GetService("CoreGui")
+        return box
+    end
+
+    if state then
+        for _, player in pairs(Players:GetPlayers()) do
+            AddESP(player)
+        end
+    else
+        for _, v in pairs(game:GetService("CoreGui"):GetChildren()) do
+            if v:IsA("BoxHandleAdornment") then
+                v:Destroy()
+            end
+        end
+    end
+end)
